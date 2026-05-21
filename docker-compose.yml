@@ -1,0 +1,49 @@
+version: '3'
+services:
+  app:
+    build:
+      context: ./laravel
+      dockerfile: ../Dockerfile
+    image: php:8.1
+    container_name: app-tl-record
+    restart: unless-stopped
+    tty: true
+    environment:
+      SERVICE_NAME: app
+      SERVICE_TAGS: dev
+    working_dir: /var/www
+    volumes:
+      - ./laravel:/var/www
+    networks:
+      - app-network
+
+  webserver:
+    image: nginx:alpine
+    container_name: webserver-tl-record
+    restart: unless-stopped
+    tty: true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./laravel:/var/www
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+    networks:
+      - app-network
+
+  db:
+    image: postgres:15-alpine
+    container_name: db-tl-record
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${TEL_POSTGRES_DB}
+      POSTGRES_USER: ${TEL_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${TEL_POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge

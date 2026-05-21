@@ -1,0 +1,7 @@
+laravel/vendor/*
+laravel/storage/*
+laravel/.env
+docker.env
+vue/src/json/taro.json
+.idea/*
+.env
