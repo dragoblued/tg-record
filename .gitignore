@@ -5,3 +5,4 @@ docker.env
 vue/src/json/taro.json
 .idea/*
 .env
+laravel/array*

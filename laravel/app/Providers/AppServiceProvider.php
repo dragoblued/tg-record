@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\Contracts\MessageServiceInterface;
+use App\Services\MessageService;
 use App\Services\SlotService;
 use App\Services\TelegramService;
 use Illuminate\Support\ServiceProvider;
@@ -15,6 +17,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(TelegramService::class);
         $this->app->singleton(SlotService::class);
+        $this->app->bind(MessageServiceInterface::class, MessageService::class);
     }
 
     /**

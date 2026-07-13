@@ -27,4 +27,30 @@ class TelegramService
 
         return $response->json();
     }
+
+    public function getUpdates(int $offset = 0, int $limit = 100): array
+    {
+        $response = Http::get("{$this->baseUrl}/getUpdates", [
+            'offset' => $offset,
+            'limit' => $limit
+        ]);
+        return $response->json();
+    }
+
+    /**
+     * Отправить сообщение с inline-клавиатурой.
+     *
+     * @param int|string $chatId
+     * @param string $text
+     * @param array $keyboard
+     * @return array
+     */
+    public function sendWithKeyboard(int|string $chatId, string $text, array $keyboard): array
+    {
+        return $this->sendMessage($chatId, $text, [
+            'reply_markup' => [
+                'inline_keyboard' => [$keyboard],
+            ],
+        ]);
+    }
 }
