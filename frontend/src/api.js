@@ -1,0 +1,17 @@
+import axios from 'axios'
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || '/api',
+})
+
+export async function fetchServices(staffId = null) {
+  const params = staffId ? { staff_id: staffId } : {}
+  const { data } = await api.get('/services', { params })
+  return data
+}
+
+export async function fetchStaff(serviceId = null) {
+  const params = serviceId ? { service_id: serviceId } : {}
+  const { data } = await api.get('/staff', { params })
+  return data
+}

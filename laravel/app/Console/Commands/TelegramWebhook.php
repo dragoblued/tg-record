@@ -24,8 +24,6 @@ class TelegramWebhook extends Command
 
     public function handle(): int
     {
-        $this->info('Telegram webhook received');
-
         $offset = Cache::get(self::CACHE_OFFSET_KEY, 0);
         $response = $this->telegramService->getUpdates($offset);
         $messages = $response['result'] ?? [];

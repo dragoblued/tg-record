@@ -19,9 +19,8 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => [env('FRONTEND_URL', 'http://localhost:3000')],
-
-    'allowed_origins_patterns' => [],
+    'allowed_origins' => explode(',', env('FRONTEND_URL', 'http://localhost:3000')),
+    'allowed_origins_patterns' => env('FRONTEND_URL_PATTERN') ? [env('FRONTEND_URL_PATTERN')] : [],
 
     'allowed_headers' => ['*'],
 

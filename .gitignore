@@ -6,3 +6,5 @@ vue/src/json/taro.json
 .idea/*
 .env
 laravel/array*
+laravel/ButtonText*
+.qwen/*
