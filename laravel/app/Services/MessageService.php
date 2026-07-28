@@ -47,8 +47,9 @@ class MessageService implements MessageServiceInterface
                 Text::WELCOME_ACTION_PROMPT->value,
                 $webAppUrl,
                 [
-                    ['text' => ButtonText::SIGN_UP->value, 'callback_data' => 'sing_up'],
-                    ['text' => ButtonText::ABOUT_US->value, 'callback_data' => 'about_us'],
+                    [
+                        ['text' => ButtonText::ABOUT_US->value, 'callback_data' => 'about_us'],
+                    ]
                 ],
             );
 //            $this->telegramService->sendWithKeyboard($user->chat_id, Text::WELCOME_ACTION_PROMPT->value, [

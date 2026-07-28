@@ -18,9 +18,36 @@ class SlotService
      */
     public function fillSlotsForMonth(int $days = 30): int
     {
-        $staffList = Staff::all();
+        return $this->fillSlotsRange(Carbon::today(), Carbon::today()->addDays($days));
+    }
+
+    /**
+     * Заполнить слоты до конца следующего месяца.
+     */
+    public function fillSlotsToNextMonthEnd(): int
+    {
         $start = Carbon::today();
-        $end = Carbon::today()->addDays($days);
+        $end = Carbon::today()->copy()->addMonthsNoOverflow(2)->endOfMonth();
+
+        return $this->fillSlotsRange($start, $end);
+    }
+
+    /**
+     * Удалить все прошедшие слоты (start_time < сегодня 00:00).
+     */
+    public function deletePastSlots(): int
+    {
+        $today = Carbon::today();
+
+        return Slot::where('start_time', '<', $today)->delete();
+    }
+
+    /**
+     * Заполнить слоты в заданном диапазоне дат.
+     */
+    protected function fillSlotsRange(Carbon $start, Carbon $end): int
+    {
+        $staffList = Staff::all();
         $totalSlots = 0;
 
         DB::transaction(function () use ($staffList, $start, $end, &$totalSlots) {
@@ -34,7 +61,7 @@ class SlotService
                 $current = $start->copy();
 
                 while ($current->lte($end)) {
-                    $weekday = (int) $current->isoDayOfWeek();
+                    $weekday = $current->isoWeekday();
 
                     $dayWorkHours = $workHours->where('weekday', $weekday);
 

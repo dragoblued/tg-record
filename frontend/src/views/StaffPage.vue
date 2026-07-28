@@ -1,30 +1,138 @@
 <template>
   <div class="booking">
-    <button class="back-btn" @click="goHome">← Назад</button>
-    <h1>Выберите специалиста</h1>
-    <div v-if="loading" class="loading">Загрузка...</div>
-    <div v-else class="list">
-      <div
-        v-for="s in staff"
-        :key="s.id"
-        class="list-item"
-        @click="selectStaff(s)"
-      >
-        <span class="item-name">{{ s.name }}</span>
+    <button class="back-btn" @click="goBack">
+      {{ step > 1 ? '← Назад' : '← На главную' }}
+    </button>
+
+    <!-- Шаг 1: Выбор специалиста -->
+    <template v-if="step === 1">
+      <h1>Выберите специалиста</h1>
+      <div v-if="loading" class="loading">Загрузка...</div>
+      <div v-else class="list">
+        <div
+          v-for="s in staff"
+          :key="s.id"
+          class="list-item"
+          @click="selectStaff(s)"
+        >
+          <span class="item-name">{{ s.name }}</span>
+        </div>
+        <div v-if="!staff.length" class="empty">Нет специалистов</div>
       </div>
-      <div v-if="!staff.length" class="empty">Нет специалистов</div>
-    </div>
+    </template>
+
+    <!-- Шаг 2: Выбор услуги -->
+    <template v-if="step === 2">
+      <h1>Выберите услугу</h1>
+      <div class="selected-summary">
+        Специалист: <strong>{{ selectedStaff.name }}</strong>
+      </div>
+      <div v-if="servicesLoading" class="loading">Загрузка услуг...</div>
+      <div v-else class="list">
+        <div
+          v-for="service in services"
+          :key="service.id"
+          class="list-item"
+          @click="selectService(service)"
+        >
+          <div class="item-left">
+            <span class="item-name">{{ service.name }}</span>
+            <span v-if="service.level_label" class="item-level">{{ service.level_label }}</span>
+          </div>
+          <span class="item-price">{{ service.price }}₽</span>
+        </div>
+        <div v-if="!services.length" class="empty">Нет услуг у данного специалиста</div>
+      </div>
+    </template>
+
+    <!-- Шаг 3: Выбор даты -->
+    <template v-if="step === 3">
+      <h1>Выберите дату</h1>
+      <div class="selected-summary">
+        <div>{{ selectedStaff.name }}</div>
+        <div>{{ selectedService.name }} — {{ selectedService.price }}₽</div>
+      </div>
+      <div class="date-picker-wrap">
+        <input
+          type="date"
+          :min="today"
+          :max="maxDate"
+          v-model="selectedDate"
+          class="date-input"
+        />
+      </div>
+      <button
+        class="btn-primary"
+        :disabled="!selectedDate"
+        @click="goToSlots"
+      >
+        Показать слоты
+      </button>
+    </template>
+
+    <!-- Шаг 4: Выбор слота -->
+    <template v-if="step === 4">
+      <h1>Выберите время</h1>
+      <div class="selected-summary">
+        <div>{{ selectedStaff.name }} — {{ selectedService.name }}</div>
+        <div class="summary-date">{{ formattedDate }}</div>
+      </div>
+      <div v-if="slotsLoading" class="loading">Загрузка слотов...</div>
+      <div v-else class="list">
+        <div
+          v-for="slot in slots"
+          :key="slot.id"
+          class="list-item slot-item"
+          @click="selectSlot(slot)"
+        >
+          <span class="slot-time">{{ formatSlotTime(slot.start_time) }}</span>
+        </div>
+        <div v-if="!slots.length" class="empty">Нет свободных слотов на эту дату</div>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { fetchStaff } from '../api.js'
+import { fetchStaff, fetchServices, fetchSlots } from '../api.js'
 
 const router = useRouter()
+
+const step = ref(1)
 const staff = ref([])
 const loading = ref(false)
+const services = ref([])
+const servicesLoading = ref(false)
+const slots = ref([])
+const slotsLoading = ref(false)
+
+const selectedStaff = ref(null)
+const selectedService = ref(null)
+const selectedDate = ref('')
+const selectedSlot = ref(null)
+
+const today = computed(() => {
+  const d = new Date()
+  return d.toISOString().split('T')[0]
+})
+
+const maxDate = computed(() => {
+  const d = new Date()
+  d.setDate(d.getDate() + 30)
+  return d.toISOString().split('T')[0]
+})
+
+const formattedDate = computed(() => {
+  if (!selectedDate.value) return ''
+  const d = new Date(selectedDate.value + 'T00:00:00')
+  return d.toLocaleDateString('ru-RU', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+  })
+})
 
 onMounted(async () => {
   loading.value = true
@@ -35,14 +143,66 @@ onMounted(async () => {
   }
 })
 
-function goHome() {
-  router.push({ name: 'home' })
+function goBack() {
+  if (step.value > 1) {
+    step.value--
+  } else {
+    router.push({ name: 'home' })
+  }
 }
 
 function selectStaff(s) {
-  if (window.Telegram?.WebApp) {
-    window.Telegram.WebApp.sendData(JSON.stringify({ type: 'staff', id: s.id }))
+  selectedStaff.value = s
+  step.value = 2
+  loadServicesForStaff(s.id)
+}
+
+async function loadServicesForStaff(staffId) {
+  servicesLoading.value = true
+  try {
+    services.value = await fetchServices(staffId)
+  } finally {
+    servicesLoading.value = false
   }
+}
+
+function selectService(service) {
+  selectedService.value = service
+  step.value = 3
+}
+
+async function goToSlots() {
+  if (!selectedDate.value || !selectedService.value) return
+  slotsLoading.value = true
+  try {
+    slots.value = await fetchSlots(
+      selectedService.value.id,
+      selectedDate.value,
+      selectedStaff.value.id,
+    )
+  } finally {
+    slotsLoading.value = false
+  }
+  step.value = 4
+}
+
+function selectSlot(slot) {
+  selectedSlot.value = slot
+  if (window.Telegram?.WebApp) {
+    window.Telegram.WebApp.sendData(
+      JSON.stringify({
+        type: 'booking',
+        staff_id: selectedStaff.value.id,
+        service_id: selectedService.value.id,
+        date: selectedDate.value,
+        slot_id: slot.id,
+      }),
+    )
+  }
+}
+
+function formatSlotTime(time) {
+  return time.split(' ')[1]?.substring(0, 5) || time
 }
 </script>
 
@@ -68,6 +228,48 @@ h1 {
   padding: 0;
 }
 
+.selected-summary {
+  background: var(--tg-theme-secondary-bg-color, #f0f0f0);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.summary-date {
+  color: var(--tg-theme-hint-color, #999);
+  margin-top: 4px;
+}
+
+.date-picker-wrap {
+  margin-bottom: 16px;
+}
+
+.date-input {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--tg-theme-hint-color, #ccc);
+  background: var(--tg-theme-secondary-bg-color, #fff);
+  color: var(--tg-theme-text-color, #000);
+  font-size: 16px;
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  border: none;
+  background: var(--tg-theme-button-color, #3390ec);
+  color: var(--tg-theme-button-text-color, #fff);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -84,10 +286,14 @@ h1 {
   cursor: pointer;
 }
 .list-item:active { opacity: 0.7; }
+
 .item-left { display: flex; flex-direction: column; gap: 2px; }
 .item-name { font-size: 15px; }
 .item-level { font-size: 12px; color: var(--tg-theme-hint-color, #999); }
 .item-price { font-weight: 600; color: var(--tg-theme-hint-color, #999); }
+
+.slot-item { justify-content: center; }
+.slot-time { font-size: 18px; font-weight: 600; }
 
 .loading, .empty {
   text-align: center;

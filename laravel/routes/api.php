@@ -6,3 +6,4 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/services', [ServiceController::class, 'index']);
 Route::get('/staff', [StaffController::class, 'index']);
+Route::get('/slots', [ServiceController::class, 'slots']);

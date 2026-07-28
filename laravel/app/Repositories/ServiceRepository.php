@@ -71,6 +71,7 @@ class ServiceRepository
 
     /**
      * Получить свободные слоты для специалиста и услуги на дату.
+     * Слоты могут быть универсальными (service_id = null) или привязанными к услуге.
      */
     public function getAvailableSlots(int $staffId, int $serviceId, $date): Collection
     {
@@ -79,8 +80,30 @@ class ServiceRepository
 
         return Slot::query()
             ->where('staff_id', $staffId)
-            ->where('service_id', $serviceId)
             ->whereNull('user_id')
+            ->where(function ($q) use ($serviceId) {
+                $q->whereNull('service_id')
+                  ->orWhere('service_id', $serviceId);
+            })
+            ->whereBetween('start_time', [$startOfDay, $endOfDay])
+            ->orderBy('start_time')
+            ->get();
+    }
+
+    /**
+     * Получить свободные слоты всех специалистов для услуги на дату.
+     */
+    public function getAvailableSlotsAllStaff(int $serviceId, $date): Collection
+    {
+        $startOfDay = $date->copy()->startOfDay();
+        $endOfDay = $date->copy()->endOfDay();
+
+        return Slot::query()
+            ->whereNull('user_id')
+            ->where(function ($q) use ($serviceId) {
+                $q->whereNull('service_id')
+                  ->orWhere('service_id', $serviceId);
+            })
             ->whereBetween('start_time', [$startOfDay, $endOfDay])
             ->orderBy('start_time')
             ->get();

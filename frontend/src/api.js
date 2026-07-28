@@ -15,3 +15,12 @@ export async function fetchStaff(serviceId = null) {
   const { data } = await api.get('/staff', { params })
   return data
 }
+
+export async function fetchSlots(serviceId, date, staffId = null) {
+  const params = { service_id: serviceId, date }
+  if (staffId) {
+    params.staff_id = staffId
+  }
+  const { data } = await api.get('/slots', { params })
+  return data
+}

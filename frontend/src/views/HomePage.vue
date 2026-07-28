@@ -2,7 +2,7 @@
   <div class="booking">
     <h1>Запись онлайн</h1>
     <div class="home-grid">
-      <div class="home-card" @click="navigate('services')">
+      <div class="home-card" @click="navigate('booking-by-service')">
         <span class="card-icon">💇</span>
         <span class="card-title">Услуги</span>
       </div>
@@ -22,9 +22,7 @@ const router = useRouter()
 function navigate(page) {
   router.push({ name: page })
 }
-</script>
-
-<style scoped>
+</script><style scoped>
 .booking {
   padding: 16px;
   max-width: 480px;
