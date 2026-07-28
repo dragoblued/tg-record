@@ -5,7 +5,9 @@ namespace App\Repositories;
 use App\Models\Service;
 use App\Models\Slot;
 use App\Models\Staff;
+use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class ServiceRepository
 {
@@ -107,5 +109,43 @@ class ServiceRepository
             ->whereBetween('start_time', [$startOfDay, $endOfDay])
             ->orderBy('start_time')
             ->get();
+    }
+
+    /**
+     * Забронировать слот для пользователя.
+     *
+     * @return array|null Данные бронирования или null если слот занят
+     */
+    public function createBooking(?int $staffId, int $serviceId, int $slotId, string $date, User $user): ?array
+    {
+        return DB::transaction(function () use ($staffId, $serviceId, $slotId, $date, $user) {
+            $query = Slot::where('id', $slotId)->whereNull('user_id');
+
+            if ($staffId) {
+                $query->where('staff_id', $staffId);
+            }
+
+            $slot = $query->first();
+
+            if (!$slot) {
+                return null;
+            }
+
+            $slot->update([
+                'user_id' => $user->id,
+                'service_id' => $serviceId,
+            ]);
+
+            // Загрузим связанные данные для подтверждения
+            $service = Service::find($serviceId);
+            $staff = $staffId ? Staff::find($staffId) : null;
+
+            return [
+                'service_name' => $service?->name ?? 'Услуга #' . $serviceId,
+                'staff_name' => $staff?->name,
+                'date' => $date,
+                'time' => $slot->start_time ? \Carbon\Carbon::parse($slot->start_time)->format('H:i') : '',
+            ];
+        });
     }
 }

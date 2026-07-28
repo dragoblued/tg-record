@@ -78,6 +78,7 @@
         <div class="summary-date">{{ formattedDate }}</div>
       </div>
       <div v-if="slotsLoading" class="loading">Загрузка слотов...</div>
+      <div v-if="bookingError" class="error">{{ bookingError }}</div>
       <div v-else class="list">
         <div
           v-for="slot in slots"
@@ -90,13 +91,29 @@
         <div v-if="!slots.length" class="empty">Нет свободных слотов на эту дату</div>
       </div>
     </template>
+
+    <!-- Шаг 5: Подтверждение -->
+    <template v-if="step === 5">
+      <div class="success">
+        <span class="success-icon">✅</span>
+        <h1>Вы записаны!</h1>
+        <div class="selected-summary">
+          <div>{{ selectedStaff.name }}</div>
+          <div>{{ selectedService.name }}</div>
+          <div>Дата: {{ formattedDate }}</div>
+          <div>Время: {{ bookedTime }}</div>
+        </div>
+        <p class="hint">Подтверждение придёт в чат Telegram</p>
+        <button class="btn-primary" @click="closeApp">Закрыть</button>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { fetchStaff, fetchServices, fetchSlots } from '../api.js'
+import { fetchStaff, fetchServices, fetchSlots, bookSlot } from '../api.js'
 
 const router = useRouter()
 
@@ -107,11 +124,13 @@ const services = ref([])
 const servicesLoading = ref(false)
 const slots = ref([])
 const slotsLoading = ref(false)
+const bookingError = ref('')
 
 const selectedStaff = ref(null)
 const selectedService = ref(null)
 const selectedDate = ref('')
 const selectedSlot = ref(null)
+const bookedTime = ref('')
 
 const today = computed(() => {
   const d = new Date()
@@ -186,18 +205,29 @@ async function goToSlots() {
   step.value = 4
 }
 
-function selectSlot(slot) {
+async function selectSlot(slot) {
   selectedSlot.value = slot
+  bookingError.value = ''
+
+  const payload = {
+    staff_id: selectedStaff.value.id,
+    service_id: selectedService.value.id,
+    date: selectedDate.value,
+    slot_id: slot.id,
+  }
+
+  try {
+    await bookSlot(payload)
+    bookedTime.value = formatSlotTime(slot.start_time)
+    step.value = 5
+  } catch (e) {
+    bookingError.value = 'Не удалось забронировать слот. Попробуйте другой.'
+  }
+}
+
+function closeApp() {
   if (window.Telegram?.WebApp) {
-    window.Telegram.WebApp.sendData(
-      JSON.stringify({
-        type: 'booking',
-        staff_id: selectedStaff.value.id,
-        service_id: selectedService.value.id,
-        date: selectedDate.value,
-        slot_id: slot.id,
-      }),
-    )
+    window.Telegram.WebApp.close()
   }
 }
 
@@ -299,5 +329,30 @@ h1 {
   text-align: center;
   padding: 24px;
   color: var(--tg-theme-hint-color, #999);
+}
+
+.success {
+  text-align: center;
+  padding: 24px 0;
+}
+.success-icon {
+  font-size: 64px;
+  display: block;
+  margin-bottom: 16px;
+}
+.hint {
+  color: var(--tg-theme-hint-color, #999);
+  font-size: 14px;
+  margin: 16px 0 24px;
+}
+
+.error {
+  background: #ffe0e0;
+  color: #c00;
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-top: 12px;
+  text-align: center;
+  font-size: 14px;
 }
 </style>

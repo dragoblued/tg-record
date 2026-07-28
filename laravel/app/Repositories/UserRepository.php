@@ -16,6 +16,11 @@ class UserRepository
         return User::where('chat_id', $chatId)->first();
     }
 
+    public function findByTelegramId(int|string $telegramId): ?User
+    {
+        return User::where('chat_id', (string) $telegramId)->first();
+    }
+
     public function create(array $data): User
     {
         return User::create($data);

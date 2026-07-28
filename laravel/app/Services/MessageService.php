@@ -31,9 +31,51 @@ class MessageService implements MessageServiceInterface
                 'chat_id' => $from['id'],
             ]);
         }
+
+        // WebApp данные
+        if (isset($message['message']['web_app_data'])) {
+            $this->processWebAppData($message['message']['web_app_data']['data'], $user);
+            return;
+        }
+
         $text = $message['message']['text'] ?? $message['callback_query']['data'];
         print_r($message);
         $this->processButton($text, $user);
+    }
+
+    /**
+     * Обработка данных из WebApp (sendData).
+     */
+    public function processWebAppData(string $rawData, User $user): void
+    {
+        $data = json_decode($rawData, true);
+        if (!$data || $data['type'] !== 'booking') {
+            return;
+        }
+
+        $booking = $this->serviceRepository->createBooking(
+            staffId: $data['staff_id'] ?? null,
+            serviceId: $data['service_id'],
+            slotId: $data['slot_id'],
+            date: $data['date'],
+            user: $user,
+        );
+
+        if ($booking) {
+            $this->telegramService->sendMessage(
+                $user->chat_id,
+                "✅ Запись подтверждена!\n" .
+                "Услуга: {$booking['service_name']}\n" .
+                ($booking['staff_name'] ? "Специалист: {$booking['staff_name']}\n" : '') .
+                "Дата: {$booking['date']}\n" .
+                "Время: {$booking['time']}",
+            );
+        } else {
+            $this->telegramService->sendMessage(
+                $user->chat_id,
+                "❌ Не удалось забронировать слот. Возможно, он уже занят.",
+            );
+        }
     }
 
     public function processButton(string $command, User $user): void
