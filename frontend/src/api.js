@@ -37,6 +37,6 @@ export async function fetchSlots(serviceId, date, staffId = null) {
 }
 
 export async function bookSlot(payload) {
-  const { data } = await api.post('/bookings', payload)
+  const { data } = await api.post('/slots', payload)
   return data
 }

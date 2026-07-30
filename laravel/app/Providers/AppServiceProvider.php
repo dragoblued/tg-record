@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Repositories\ServiceRepository;
+use App\Repositories\SlotRepository;
+use App\Repositories\UserRepository;
 use App\Services\Contracts\MessageServiceInterface;
 use App\Services\MessageService;
 use App\Services\SlotService;
@@ -16,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(TelegramService::class);
+        $this->app->singleton(SlotRepository::class);
+        $this->app->singleton(ServiceRepository::class);
+        $this->app->singleton(UserRepository::class);
         $this->app->singleton(SlotService::class);
         $this->app->bind(MessageServiceInterface::class, MessageService::class);
     }

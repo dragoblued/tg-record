@@ -2,14 +2,24 @@
 
 namespace App\Services;
 
+use App\Dto\Slot\SlotStoreDto;
 use App\Models\Slot;
 use App\Models\Staff;
+use App\Models\User;
 use App\Models\WorkHours;
+use App\Repositories\SlotRepository;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class SlotService
 {
+    public function __construct(
+        private TelegramService $telegramService,
+        private SlotRepository $slotRepository,
+    )
+    {
+    }
+
     /**
      * Заполнить слоты на ближайший месяц для всех мастеров.
      *
@@ -119,5 +129,35 @@ class SlotService
         [$hours, $minutes] = explode(':', $interval);
 
         return (int) $hours * 60 + (int) $minutes;
+    }
+
+    public function store(SlotStoreDto $dto, User $user)
+    {
+        $slot = $this->slotRepository->update($dto->slotId, [
+            'user_id' => $user->id,
+            'service_id' => $dto->serviceId,
+            'status' => 1,
+        ]);
+
+        if (!$slot) {
+            return response()->json(['error' => 'Slot is already booked'], 409);
+        }
+        $booking = [
+            'service_name' => $slot->service->name,
+            'staff_name' => $slot->staff->name,
+            'date' => Carbon::parse($slot->start_time)->format('d-m-Y'),
+            'time' => Carbon::parse($slot->start_time)->format('H:i'),
+        ];
+        // Отправляем подтверждение в чат
+        if ($user->chat_id) {
+            $this->telegramService->sendMessage(
+                $user->chat_id,
+                "✅ Запись подтверждена!\n" .
+                "Услуга: {$booking['service_name']}\n" .
+                ($booking['staff_name'] ? "Специалист: {$booking['staff_name']}\n" : '') .
+                "Дата: {$booking['date']}\n" .
+                "Время: {$booking['time']}",
+            );
+        }
     }
 }

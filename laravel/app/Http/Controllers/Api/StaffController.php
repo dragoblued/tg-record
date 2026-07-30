@@ -3,14 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Repositories\ServiceRepository;
+use App\Repositories\StaffRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class StaffController extends Controller
 {
     public function __construct(
-        private ServiceRepository $serviceRepository,
+        private StaffRepository $staffRepository,
     ) {}
 
     /**
@@ -22,9 +22,9 @@ class StaffController extends Controller
         $serviceId = $request->query('service_id');
 
         if ($serviceId) {
-            $staff = $this->serviceRepository->getStaffForService((int) $serviceId);
+            $staff = $this->staffRepository->getForService((int) $serviceId);
         } else {
-            $staff = $this->serviceRepository->getAllStaff();
+            $staff = $this->staffRepository->getAll();
         }
 
         return response()->json($staff);

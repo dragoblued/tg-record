@@ -23,46 +23,13 @@ class ServiceController extends Controller
         $staffId = $request->query('staff_id');
 
         if ($staffId) {
-            $services = $this->serviceRepository->getServicesByStaff((int) $staffId);
+            $services = $this->serviceRepository->getAllByStaff((int) $staffId);
         } else {
             $services = $this->serviceRepository->getAll();
         }
 
-        $services->each->append('level_label');
+        $services->each(fn ($s) => $s->append('level_label'));
 
         return response()->json($services);
-    }
-
-    /**
-     * GET /api/slots
-     * Получить свободные слоты для услуги и даты.
-     * Если указан staff_id — слоты конкретного специалиста, иначе — все свободные.
-     */
-    public function slots(Request $request): JsonResponse
-    {
-        $request->validate([
-            'staff_id' => 'nullable|integer',
-            'service_id' => 'required|integer',
-            'date' => 'required|date_format:Y-m-d',
-        ]);
-
-        $staffId = $request->input('staff_id');
-        $serviceId = (int) $request->input('service_id');
-        $date = Carbon::parse($request->input('date'));
-
-        if ($staffId) {
-            $slots = $this->serviceRepository->getAvailableSlots(
-                (int) $staffId,
-                $serviceId,
-                $date,
-            );
-        } else {
-            $slots = $this->serviceRepository->getAvailableSlotsAllStaff(
-                $serviceId,
-                $date,
-            );
-        }
-
-        return response()->json($slots);
     }
 }
