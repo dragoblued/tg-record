@@ -3,6 +3,7 @@ import HomePage from '../views/HomePage.vue'
 import ServicesPage from '../views/ServicesPage.vue'
 import StaffPage from '../views/StaffPage.vue'
 import BookingByService from '../views/BookingByService.vue'
+import ConsentPage from '../views/ConsentPage.vue'
 
 const routes = [
   {
@@ -24,6 +25,11 @@ const routes = [
     path: '/staff',
     name: 'staff',
     component: StaffPage,
+  },
+  {
+    path: '/consent',
+    name: 'consent',
+    component: ConsentPage,
   },
 ]
 

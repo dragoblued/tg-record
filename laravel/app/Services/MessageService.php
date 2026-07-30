@@ -49,57 +49,123 @@ class MessageService implements MessageServiceInterface
     public function processWebAppData(string $rawData, User $user): void
     {
         $data = json_decode($rawData, true);
-        if (!$data || $data['type'] !== 'booking') {
+        if (!$data) {
             return;
         }
 
-        $booking = $this->serviceRepository->createBooking(
-            staffId: $data['staff_id'] ?? null,
-            serviceId: $data['service_id'],
-            slotId: $data['slot_id'],
-            date: $data['date'],
-            user: $user,
-        );
+        // Пользователь принял согласие на обработку ПД
+        if ($data['type'] === 'pd_agree') {
+            $this->userRepository->markPdAgree($user);
 
-        if ($booking) {
             $this->telegramService->sendMessage(
                 $user->chat_id,
-                "✅ Запись подтверждена!\n" .
-                "Услуга: {$booking['service_name']}\n" .
-                ($booking['staff_name'] ? "Специалист: {$booking['staff_name']}\n" : '') .
-                "Дата: {$booking['date']}\n" .
-                "Время: {$booking['time']}",
+                Text::PD_AGREE_CONFIRMED->value,
             );
-        } else {
-            $this->telegramService->sendMessage(
-                $user->chat_id,
-                "❌ Не удалось забронировать слот. Возможно, он уже занят.",
-            );
+
+            $this->sendBookingButton($user);
+            return;
         }
+
+        // Бронирование услуги
+//        if ($data['type'] === 'booking') {
+//            $booking = $this->serviceRepository->createBooking(
+//                staffId: $data['staff_id'] ?? null,
+//                serviceId: $data['service_id'],
+//                slotId: $data['slot_id'],
+//                date: $data['date'],
+//                user: $user,
+//            );
+//
+//            if ($booking) {
+//                $this->telegramService->sendMessage(
+//                    $user->chat_id,
+//                    "✅ Запись подтверждена!\n" .
+//                    "Услуга: {$booking['service_name']}\n" .
+//                    ($booking['staff_name'] ? "Специалист: {$booking['staff_name']}\n" : '') .
+//                    "Дата: {$booking['date']}\n" .
+//                    "Время: {$booking['time']}",
+//                );
+//            } else {
+//                $this->telegramService->sendMessage(
+//                    $user->chat_id,
+//                    "❌ Не удалось забронировать слот. Возможно, он уже занят.",
+//                );
+//            }
+//            return;
+//        }
     }
 
     public function processButton(string $command, User $user): void
     {
-        if ($command === 'sing_up') {
-            print_r('res');
-        } else {
-            $webAppUrl = config('app.frontend_url', 'http://localhost:5173');
-            $this->telegramService->sendWithWebApp(
+        // Пользователь нажал кнопку согласия
+        if ($command === 'pd_agree_confirm') {
+            $this->userRepository->markPdAgree($user);
+
+            $this->telegramService->sendMessage(
                 $user->chat_id,
-                Text::WELCOME_ACTION_PROMPT->value,
-                $webAppUrl,
-                [
-                    [
-                        ['text' => ButtonText::ABOUT_US->value, 'callback_data' => 'about_us'],
-                    ]
-                ],
+                Text::PD_AGREE_CONFIRMED->value,
             );
-//            $this->telegramService->sendWithKeyboard($user->chat_id, Text::WELCOME_ACTION_PROMPT->value, [
-//                [
-//                    ['text' => ButtonText::SIGN_UP->value, 'callback_data' => 'sing_up'],
-//                    ['text' => ButtonText::ABOUT_US->value, 'callback_data' => 'about_us'],
-//                ],
-//            ]);
+
+            $this->sendBookingButton($user);
+            return;
         }
+
+        // Если согласие ещё не дано — показываем кнопку согласия
+        if (!$this->userRepository->hasPdAgree($user)) {
+            $this->sendPdAgreeButton($user);
+            return;
+        }
+
+        $this->sendBookingButton($user);
+    }
+
+    /**
+     * Отправить сообщение с ссылкой на страницу согласия и кнопкой принятия.
+     */
+    private function sendPdAgreeButton(User $user): void
+    {
+        $consentUrl = config('app.frontend_url', 'http://localhost:5173') . '/consent';
+
+        $this->telegramService->sendMessage(
+            $user->chat_id,
+            Text::PD_AGREE_PROMPT->value,
+            [
+                'reply_markup' => [
+                    'inline_keyboard' => [
+                        [
+                            [
+                                'text' => '📄 Прочитать согласие',
+                                'url' => $consentUrl,
+                            ],
+                        ],
+                        [
+                            [
+                                'text' => ButtonText::PD_AGREE->value,
+                                'callback_data' => 'pd_agree_confirm',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        );
+    }
+
+    /**
+     * Отправить сообщение с кнопкой записи (WebApp).
+     */
+    private function sendBookingButton(User $user): void
+    {
+        $webAppUrl = config('app.frontend_url', 'http://localhost:5173');
+
+        $this->telegramService->sendWithWebApp(
+            $user->chat_id,
+            Text::WELCOME_ACTION_PROMPT->value,
+            $webAppUrl,
+            [
+                [
+                    ['text' => ButtonText::ABOUT_US->value, 'callback_data' => 'about_us'],
+                ],
+            ],
+        );
     }
 }

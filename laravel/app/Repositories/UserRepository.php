@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\User;
+use Carbon\Carbon;
 
 class UserRepository
 {
@@ -24,5 +25,18 @@ class UserRepository
     public function create(array $data): User
     {
         return User::create($data);
+    }
+
+    public function markPdAgree(User $user): void
+    {
+        $user->update([
+            'pd_agree' => true,
+            'pd_agree_at' => Carbon::now(),
+        ]);
+    }
+
+    public function hasPdAgree(User $user): bool
+    {
+        return (bool) $user->pd_agree;
     }
 }
