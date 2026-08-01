@@ -30,4 +30,13 @@ class SlotRepository
         }
         return $slot;
     }
+
+    public function getSlotsByDate(string $time): Collection
+    {
+        return Slot::query()
+            ->whereNotNull('user_id')
+            ->whereDate('start_time', $time)
+            ->with(['user', 'staff', 'service'])
+            ->get();
+    }
 }

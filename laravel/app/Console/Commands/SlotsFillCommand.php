@@ -19,12 +19,20 @@ class SlotsFillCommand extends Command
     public function handle(): int
     {
         $this->info('Удаление прошедших слотов...');
-        $deleted = $this->slotService->deletePastSlots();
-        $this->info("Удалено слотов: {$deleted}");
+        DB::beginTransaction();
+        try {
+            $deleted = $this->slotService->deletePastSlots();
+            $this->info("Удалено слотов: {$deleted}");
 
-        $this->info('Заполнение слотов до конца следующего месяца...');
-        $created = $this->slotService->fillSlotsToNextMonthEnd();
-        $this->info("Создано слотов: {$created}");
+            $this->info('Заполнение слотов до конца следующего месяца...');
+            $created = $this->slotService->fillSlotsToNextMonthEnd();
+            $this->info("Создано слотов: {$created}");
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            $this->error($e->getMessage());
+            return Command::ERROR;
+        }
 
         return Command::SUCCESS;
     }

@@ -3,19 +3,19 @@
 namespace App\Services;
 
 use App\Enums\ButtonText;
+use App\Enums\CallbackAction;
 use App\Enums\Text;
+use App\Models\Slot;
 use App\Models\User;
-use App\Repositories\ServiceRepository;
 use App\Repositories\UserRepository;
 use App\Services\Contracts\MessageServiceInterface;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Carbon;
 
 class MessageService implements MessageServiceInterface
 {
     public function __construct(
         private UserRepository    $userRepository,
         private TelegramService   $telegramService,
-        private ServiceRepository $serviceRepository,
     )
     {
     }
@@ -63,36 +63,7 @@ class MessageService implements MessageServiceInterface
             );
 
             $this->sendBookingButton($user);
-            return;
         }
-
-        // Бронирование услуги
-//        if ($data['type'] === 'booking') {
-//            $booking = $this->serviceRepository->createBooking(
-//                staffId: $data['staff_id'] ?? null,
-//                serviceId: $data['service_id'],
-//                slotId: $data['slot_id'],
-//                date: $data['date'],
-//                user: $user,
-//            );
-//
-//            if ($booking) {
-//                $this->telegramService->sendMessage(
-//                    $user->chat_id,
-//                    "✅ Запись подтверждена!\n" .
-//                    "Услуга: {$booking['service_name']}\n" .
-//                    ($booking['staff_name'] ? "Специалист: {$booking['staff_name']}\n" : '') .
-//                    "Дата: {$booking['date']}\n" .
-//                    "Время: {$booking['time']}",
-//                );
-//            } else {
-//                $this->telegramService->sendMessage(
-//                    $user->chat_id,
-//                    "❌ Не удалось забронировать слот. Возможно, он уже занят.",
-//                );
-//            }
-//            return;
-//        }
     }
 
     public function processButton(string $command, User $user): void
@@ -107,6 +78,86 @@ class MessageService implements MessageServiceInterface
             );
 
             $this->sendBookingButton($user);
+            return;
+        }
+
+        // Обработка подтверждения записи (Да)
+        if (str_starts_with($command, CallbackAction::BOOKING_CONFIRM_YES->value)) {
+            $slotId = CallbackAction::BOOKING_CONFIRM_YES->extractId($command);
+
+            $slot = Slot::query()->where('id', $slotId)->first();
+
+            if (!$slot) {
+                $this->telegramService->sendMessage(
+                    $user->chat_id,
+                    '⚠️ Запись не найдена.',
+                );
+                return;
+            }
+
+            if ((string) $slot->user_id !== (string) $user->id) {
+                $this->telegramService->sendMessage(
+                    $user->chat_id,
+                    '⚠️ Это сообщение не для вас.',
+                );
+                return;
+            }
+
+            $slot->update(['confirmed_at' => now()]);
+
+            $serviceName = $slot->service?->name ?? 'Не указана';
+            $staffName = $slot->staff?->name ?? 'Не указан';
+            $startTime = Carbon::parse($slot->start_time)->format('H:i');
+            $endTime = Carbon::parse($slot->end_time)->format('H:i');
+
+            $this->telegramService->sendMessage(
+                $user->chat_id,
+                "✅ Запись подтверждена!\n" .
+                "Услуга: {$serviceName}\n" .
+                "Специалист: {$staffName}\n" .
+                "Время: {$startTime} - {$endTime}\n" .
+                "Ждём вас!",
+            );
+            return;
+        }
+
+        // Обработка отмены записи (Нет)
+        if (str_starts_with($command, CallbackAction::BOOKING_CONFIRM_NO->value)) {
+            $slotId = CallbackAction::BOOKING_CONFIRM_NO->extractId($command);
+
+            $slot = Slot::query()->where('id', $slotId)->first();
+
+            if (!$slot) {
+                $this->telegramService->sendMessage(
+                    $user->chat_id,
+                    '⚠️ Запись не найдена.',
+                );
+                return;
+            }
+
+            if ((string) $slot->user_id !== (string) $user->id) {
+                $this->telegramService->sendMessage(
+                    $user->chat_id,
+                    '⚠️ Это сообщение не для вас.',
+                );
+                return;
+            }
+
+            $serviceName = $slot->service?->name ?? 'Не указана';
+            $staffName = $slot->staff?->name ?? 'Не указан';
+            $startTime = Carbon::parse($slot->start_time)->format('H:i');
+            $endTime = Carbon::parse($slot->end_time)->format('H:i');
+
+            $slot->update(['user_id' => null, 'confirmed_at' => null]);
+
+            $this->telegramService->sendMessage(
+                $user->chat_id,
+                "❌ Запись отменена:\n" .
+                "Услуга: {$serviceName}\n" .
+                "Специалист: {$staffName}\n" .
+                "Время: {$startTime} - {$endTime}\n" .
+                "Если передумаете — записывайтесь снова!",
+            );
             return;
         }
 
@@ -134,7 +185,7 @@ class MessageService implements MessageServiceInterface
                     'inline_keyboard' => [
                         [
                             [
-                                'text' => '📄 Прочитать согласие',
+                                'text' => ButtonText::READ_AGREE->value,
                                 'url' => $consentUrl,
                             ],
                         ],

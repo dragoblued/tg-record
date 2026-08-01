@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Dto\Slot\SlotStoreDto;
+use App\Enums\ButtonText;
+use App\Enums\CallbackAction;
 use App\Models\Slot;
 use App\Models\Staff;
 use App\Models\User;
@@ -140,14 +142,16 @@ class SlotService
         ]);
 
         if (!$slot) {
-            return response()->json(['error' => 'Slot is already booked'], 409);
+            throw new \RuntimeException('Slot is already booked');
         }
+
         $booking = [
             'service_name' => $slot->service->name,
             'staff_name' => $slot->staff->name,
             'date' => Carbon::parse($slot->start_time)->format('d-m-Y'),
             'time' => Carbon::parse($slot->start_time)->format('H:i'),
         ];
+
         // Отправляем подтверждение в чат
         if ($user->chat_id) {
             $this->telegramService->sendMessage(
@@ -159,5 +163,38 @@ class SlotService
                 "Время: {$booking['time']}",
             );
         }
+
+        return $booking;
+    }
+
+    public function completeSlot(Slot $slot)
+    {
+        $user = $slot->user;
+        $startTime = \Illuminate\Support\Carbon::parse($slot->start_time)->format('H:i');
+        $endTime = Carbon::parse($slot->end_time)->format('H:i');
+        $serviceName = $slot->service?->name ?? 'Не указана';
+        $staffName = $slot->staff?->name ?? 'Не указан';
+
+        $slotText = "• {$serviceName}\n";
+        $slotText .= "  Специалист: {$staffName}\n";
+        $slotText .= "  Время: {$startTime} - {$endTime}\n\n";
+        $slotText .= "Подтвердить эту запись?";
+
+        $this->telegramService->sendWithKeyboard(
+            $user->chat_id,
+            $slotText,
+            [
+                [
+                    [
+                        'text' => ButtonText::SLOT_AGREE->value,
+                        'callback_data' => CallbackAction::BOOKING_CONFIRM_YES->withId($slot->id),
+                    ],
+                    [
+                        'text' => ButtonText::SLOT_DECLINE->value,
+                        'callback_data' => CallbackAction::BOOKING_CONFIRM_NO->withId($slot->id),
+                    ],
+                ],
+            ],
+        );
     }
 }

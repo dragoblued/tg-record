@@ -16,3 +16,6 @@ Schedule::call(function () {
     $slotService->deletePastSlots();
     $slotService->fillSlotsToNextMonthEnd();
 })->dailyAt('01:00');
+
+// Отправка напоминаний о записи на завтра — каждый день в 18:00
+Schedule::command('booking:confirm-tomorrow')->dailyAt('18:00');

@@ -13,6 +13,7 @@ use App\Repositories\UserRepository;
 use App\Services\SlotService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SlotController extends Controller
 {
@@ -50,10 +51,15 @@ class SlotController extends Controller
         if (!$user) {
             return response()->json(['error' => 'User not found'], 401);
         }
-
-        $booking = $this->slotService->store($dto, $user);
-
-        return response()->json($booking);
+        DB::beginTransaction();
+        try {
+            $booking = $this->slotService->store($dto, $user);
+            DB::commit();
+            return response()->json($booking);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
     }
 
     protected function resolveUser(Request $request): ?User

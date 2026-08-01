@@ -29,10 +29,16 @@ class TelegramWebhook extends Command
         $messages = $response['result'] ?? [];
 
         foreach ($messages as $message) {
-            $this->messageService->process($message);
+            DB::beginTransaction();
+            try {
+                $this->messageService->process($message);
 
-            $offset = $message['update_id'] + 1;
-            Cache::put(self::CACHE_OFFSET_KEY, $offset);
+                $offset = $message['update_id'] + 1;
+                Cache::put(self::CACHE_OFFSET_KEY, $offset);
+                DB::commit();
+            } catch (\Throwable $e) {
+                DB::rollBack();
+            }
         }
 
         return Command::SUCCESS;
