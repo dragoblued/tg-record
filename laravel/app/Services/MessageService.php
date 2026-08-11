@@ -32,14 +32,12 @@ class MessageService implements MessageServiceInterface
             ]);
         }
 
-        // WebApp данные
         if (isset($message['message']['web_app_data'])) {
             $this->processWebAppData($message['message']['web_app_data']['data'], $user);
             return;
         }
 
         $text = $message['message']['text'] ?? $message['callback_query']['data'];
-        print_r($message);
         $this->processButton($text, $user);
     }
 
@@ -95,14 +93,6 @@ class MessageService implements MessageServiceInterface
                 return;
             }
 
-            if ((string) $slot->user_id !== (string) $user->id) {
-                $this->telegramService->sendMessage(
-                    $user->chat_id,
-                    '⚠️ Это сообщение не для вас.',
-                );
-                return;
-            }
-
             $slot->update(['confirmed_at' => now()]);
 
             $serviceName = $slot->service?->name ?? 'Не указана';
@@ -131,14 +121,6 @@ class MessageService implements MessageServiceInterface
                 $this->telegramService->sendMessage(
                     $user->chat_id,
                     '⚠️ Запись не найдена.',
-                );
-                return;
-            }
-
-            if ((string) $slot->user_id !== (string) $user->id) {
-                $this->telegramService->sendMessage(
-                    $user->chat_id,
-                    '⚠️ Это сообщение не для вас.',
                 );
                 return;
             }

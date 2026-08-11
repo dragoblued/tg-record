@@ -21,9 +21,6 @@ class SlotsFillCommand extends Command
         $this->info('Удаление прошедших слотов...');
         DB::beginTransaction();
         try {
-            $deleted = $this->slotService->deletePastSlots();
-            $this->info("Удалено слотов: {$deleted}");
-
             $this->info('Заполнение слотов до конца следующего месяца...');
             $created = $this->slotService->fillSlotsToNextMonthEnd();
             $this->info("Создано слотов: {$created}");
